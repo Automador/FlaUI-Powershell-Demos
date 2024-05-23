@@ -1,3 +1,55 @@
+function Resolve-Exception {
+    [CmdletBinding()]
+    Param (
+      [parameter(Mandatory = $true, Position = 0, HelpMessage = 'The exception object to handle')]
+      [ValidateNotNull()]
+      [Object] $ExceptionObject,
+      [parameter(Mandatory = $false, HelpMessage = 'Toogle stacktrace output')]
+      [switch] $HideStackTrace = $false,
+      [parameter(Mandatory = $false, HelpMessage = 'The error action to use')]
+      [String] $CustomErrorAction = 'Stop'
+    )
+
+    Begin {
+    }
+
+    Process
+    {
+        $sst = ''
+        $st = ''
+        $e = $ExceptionObject.Exception
+        if ($null -ne (Get-Member -InputObject $ExceptionObject -Name 'ScriptStackTrace')) {
+            $sst = $ExceptionObject.ScriptStackTrace
+        }
+        if ($null -ne (Get-Member -InputObject $ExceptionObject -Name 'StackTrace')) {
+            $st = $ExceptionObject.StackTrace
+        }
+
+        $msg = $e.Message
+        while ($e.InnerException) {
+            $e = $e.InnerException
+
+            $msg += "`n" + $e.Message
+            if ($null -ne (Get-Member -InputObject $e -Name 'ScriptStackTrace')) {
+                $sst += "`n" + $e.ScriptStackTrace + "`n---"
+            }
+
+            if ($null -ne (Get-Member -InputObject $e -Name 'StackTrace')) {
+                $st += "`n" + $e.StackTrace + "`n---"
+            }
+        }
+
+        if (-not ($HideStackTrace)) {
+            $msg += "`n---[ScriptStackTrace]---`n" + $sst + "`n---[StackTrace]---`n" + $st
+        }
+
+        Write-Error -Message $msg -ErrorAction $CustomErrorAction
+    }
+
+    End {
+    }
+}
+
 function Add-FileToAppDomain {
     [CmdletBinding()]
     param (
@@ -71,24 +123,108 @@ function Add-NuGetDependencies {
 }
 
 function Get-AutomationButton {
+    [CmdletBinding()]
     param (
-        [parameter(Mandatory = $true, HelpMessage = 'The base automation element')]
+        [parameter(Mandatory = $true, Position = 0, HelpMessage = 'The base automation element')]
+        [ValidateNotNull()]
         [FlaUI.Core.AutomationElements.AutomationElement] $BaseAutomationElement,
-        [parameter(Mandatory = $true, HelpMessage = 'The name of the button to get')]
-        [string] $Name
+        [parameter(Mandatory = $false, HelpMessage = 'The name of the button to get')]
+        [string] $Name,
+        [parameter(Mandatory = $false, HelpMessage = 'The automation id of the button to get')]
+        [string] $Id,
+        [parameter(Mandatory = $false, HelpMessage = 'Delay in milliseconds to wait for the control')]
+        [int] $WaitDelay = 1200
     )
 
-    return $BaseAutomationElement.FindFirstDescendant($btnCondition.And($cf.ByName($Name)))
+    return Get-AutomationElement -BaseAutomationElement $BaseAutomationElement -Name $Name -Id $Id -ControlType 'Button' -WaitDelay $WaitDelay
 }
 
 function Get-AutomationTextBox {
+    [CmdletBinding()]
     param (
-        [parameter(Mandatory = $true, HelpMessage = 'The base automation element')]
+        [parameter(Mandatory = $true, Position = 0, HelpMessage = 'The base automation element')]
+        [ValidateNotNull()]
         [FlaUI.Core.AutomationElements.AutomationElement] $BaseAutomationElement,
-        [parameter(Mandatory = $true, HelpMessage = 'The name of the textbox to get')]
-        [string] $Name
+        [parameter(Mandatory = $false, HelpMessage = 'The name of the Textbox to get')]
+        [string] $Name,
+        [parameter(Mandatory = $false, HelpMessage = 'The automation id of the Textbox to get')]
+        [string] $Id,
+        [parameter(Mandatory = $false, HelpMessage = 'Delay in milliseconds to wait for the control')]
+        [int] $WaitDelay = 50
     )
 
-    $fae = $mw.FindFirstDescendant($cf.ByName($Name)).FrameworkAutomationElement
-    return [FlaUI.Core.AutomationElements.TextBox]::new($fae)
+    return Get-AutomationElement -BaseAutomationElement $BaseAutomationElement -Name $Name -Id $Id -ControlType 'Text' -WaitDelay $WaitDelay
+}
+
+function Get-AutomationElement {
+    [CmdletBinding()]
+    param (
+        [parameter(Mandatory = $true, Position = 0, HelpMessage = 'The base automation element')]
+        [ValidateNotNull()]
+        [FlaUI.Core.AutomationElements.AutomationElement] $BaseAutomationElement,
+        [parameter(Mandatory = $true, Position = 1, HelpMessage = 'The control type of the element to get')]
+        [ValidateNotNull()]
+        [string] $ControlType,
+        [parameter(Mandatory = $false, HelpMessage = 'The name of the element to get')]
+        [string] $Name,
+        [parameter(Mandatory = $false, HelpMessage = 'The automation id of the element to get')]
+        [string] $Id,
+        [parameter(Mandatory = $false, HelpMessage = 'Delay in milliseconds to wait for the control')]
+        [int] $WaitDelay = 250
+    )
+
+    $ElementCondition = $BaseAutomationElement.ConditionFactory.ByControlType($ControlType)
+    [FlaUI.Core.AutomationElements.AutomationElement] $FoundElement = $null
+    $MaxRetries = 2500
+
+    $CallStack = Get-PSCallStack
+
+    while ($true) {
+        if (($PSBoundParameters.ContainsKey('Id')) -and (-not ([string]::IsNullOrWhiteSpace("$Id")))) {
+            $FoundElement = $BaseAutomationElement.FindFirstDescendant($ElementCondition.And($BaseAutomationElement.ConditionFactory.ByAutomationId($Id)))
+        } else {
+            $FoundElement = $BaseAutomationElement.FindFirstDescendant($ElementCondition.And($BaseAutomationElement.ConditionFactory.ByName($Name)))
+        }
+
+        if ($null -ne $FoundElement) {
+            if ($FoundElement.IsAvailable -and $FoundElement.IsEnabled) {
+                break
+            } else {
+                Write-Debug "$($CallStack[2].ScriptName): $($CallStack[2].ScriptLineNumber):`n`tFound element has state isAvailable: $($FoundElement.IsAvailable) and isEnabled: $($FoundElement.IsEnabled). Retries to go: $($MaxRetries) - $FoundElement"
+            }
+        } elseif (0 -eq ($MaxRetries % 250)) {
+            Write-Debug "$($CallStack[2].ScriptName): $($CallStack[2].ScriptLineNumber):`n`tStill searching for element of type '$ControlType' with Id '$Id' or Name '$Name'."
+        }
+
+        Start-Sleep -Milliseconds $WaitDelay
+        if (0 -eq $MaxRetries) {
+            throw "$($CallStack[2].ScriptName): $($CallStack[2].ScriptLineNumber):`n`tCouldn't find element of type '$ControlType' with Id '$Id' or Name '$Name'."
+        }
+
+        $MaxRetries--
+    }
+
+    try {
+        switch ($ControlType) {
+            'List' { $ControlType = 'ListBox' }
+            'ListItem' { $ControlType = 'ListBoxItem' }
+            'Edit' { $ControlType = 'TextBox' }
+            'Pane' { $ControlType = 'TextBox' }
+            'Text' { $ControlType = 'TextBox' }
+            'Hyperlink' { $ControlType = 'AutomationElement' }
+            'ScrollBar' { $ControlType = 'AutomationElement' }
+            'MenuBar' { $ControlType = 'AutomationElement' }
+            'MenuItem' { $ControlType = 'AutomationElement' }
+            'ToolBar' { $ControlType = 'AutomationElement' }
+            'DataItem' { $ControlType = 'AutomationElement' }
+            'TabItem' { $ControlType = 'AutomationElement' }
+            'Window' { $ControlType = 'AutomationElement' }
+        }
+
+        Set-Variable -Name 'RetVal' -Scope 'Local' -Value ($FoundElement.FrameworkAutomationElement -As ("FlaUI.Core.AutomationElements.$ControlType" -As [Type]))
+    } catch {
+        Resolve-Exception -ExceptionObject $PSitem
+    }
+
+    return $RetVal
 }

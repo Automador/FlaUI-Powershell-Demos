@@ -19,7 +19,6 @@ Describe "Calculator" {
 
         $uia = New-Object FlaUI.UIA3.UIA3Automation
         $cf = $uia.ConditionFactory
-        $btnCondition = $cf.ByControlType('Button')
 
         $aut = [Diagnostics.Process]::Start('calc')
         $aut.WaitForInputIdle(5000) | Out-Null
@@ -37,50 +36,50 @@ Describe "Calculator" {
 
         It 'Solves 5 + 9' {
 
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '5').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name 'Add').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '9').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name 'Equals').Click()
+            (Get-AutomationButton $mw -Id 'num5Button').Click()
+            (Get-AutomationButton $mw -Id 'plusButton').Click()
+            (Get-AutomationButton $mw -Id 'num9Button').Click()
+            (Get-AutomationButton $mw -Id 'equalButton').Click()
 
-            $result = (Get-AutomationTextBox -BaseAutomationElement $mw -Name 'Result').Text.Trim()
+            $result = ((Get-AutomationTextBox $mw -Id 'CalculatorResults').Name) -replace '[^0-9]'
             $result | Should -Be 14
 
         }
 
         It 'Solves 14 - 9' {
 
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '1').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '4').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name 'Subtract').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '9').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name 'Equals').Click()
+            (Get-AutomationButton $mw -Id 'num1Button').Click()
+            (Get-AutomationButton $mw -Id 'num4Button').Click()
+            (Get-AutomationButton $mw -Id 'minusButton').Click()
+            (Get-AutomationButton $mw -Id 'num9Button').Click()
+            (Get-AutomationButton $mw -Id 'equalButton').Click()
 
-            $result = (Get-AutomationTextBox -BaseAutomationElement $mw -Name 'Result').Text.Trim()
+            $result = ((Get-AutomationTextBox $mw -Id 'CalculatorResults').Name) -replace '[^0-9]'
             $result | Should -Be 5
 
         }
 
         It 'Solves 5 * 9' {
 
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '5').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name 'Multiply').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '9').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name 'Equals').Click()
+            (Get-AutomationButton $mw -Id 'num5Button').Click()
+            (Get-AutomationButton $mw -Id 'multiplyButton').Click()
+            (Get-AutomationButton $mw -Id 'num9Button').Click()
+            (Get-AutomationButton $mw -Id 'equalButton').Click()
 
-            $result = (Get-AutomationTextBox -BaseAutomationElement $mw -Name 'Result').Text.Trim()
+            $result = ((Get-AutomationTextBox $mw -Id 'CalculatorResults').Name) -replace '[^0-9]'
             $result | Should -Be 45
 
         }
 
         It 'Solves 45 / 9' {
 
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '4').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '5').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name 'Divide').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name '9').Click()
-            (Get-AutomationButton -BaseAutomationElement $mw -Name 'Equals').Click()
+            (Get-AutomationButton $mw -Id 'num4Button').Click()
+            (Get-AutomationButton $mw -Id 'num5Button').Click()
+            (Get-AutomationButton $mw -Id 'divideButton').Click()
+            (Get-AutomationButton $mw -Id 'num9Button').Click()
+            (Get-AutomationButton $mw -Id 'equalButton').Click()
 
-            $result = (Get-AutomationTextBox -BaseAutomationElement $mw -Name 'Result').Text.Trim()
+            $result = ((Get-AutomationTextBox $mw -Id 'CalculatorResults').Name) -replace '[^0-9]'
             $result | Should -Be 5
 
         }
