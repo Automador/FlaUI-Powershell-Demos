@@ -108,14 +108,28 @@ function Add-NuGetDependencies {
         $destinationPath = Join-Path "$TempWorkDir" "${dep}.${version}"
         if (-not (Test-Path "$destinationPath" -PathType Container))
         {
-            Install-Package -Name $dep -RequiredVersion $version -Destination "$TempWorkDir" -SkipDependencies -ProviderName NuGet -Source nuget.org -Force
-            Write-Information "[+] Install package ${dep} with version ${version} into folder ${TempWorkDir}"
+            $nupkgUrl = "https://api.nuget.org/v3-flatcontainer/$($dep.ToLower())/$version/$($dep.ToLower()).$version.nupkg"
+            $nupkgFile = Join-Path "$TempWorkDir" "$dep.$version.nupkg"
+            Write-Information "[+] Downloading package ${dep} ${version} from ${nupkgUrl}"
+            Invoke-WebRequest -Uri $nupkgUrl -OutFile $nupkgFile -UseBasicParsing
+            Expand-Archive -Path $nupkgFile -DestinationPath $destinationPath -Force
+            Remove-Item $nupkgFile -Force
+            Write-Information "[+] Installed package ${dep} ${version} into ${destinationPath}"
         }
 
-        # Prioritise version 4.8 over 4.5
+        # Prioritise net48 > net45 > netstandard2.0 > net6.0-windows > net5.0-windows
         $BasePath = Join-Path (Join-Path "$destinationPath" "lib") "net48"
         if (-not (Test-Path "$BasePath" -PathType Container)) {
             $BasePath = Join-Path (Join-Path "$destinationPath" "lib") "net45"
+        }
+        if (-not (Test-Path "$BasePath" -PathType Container)) {
+            $BasePath = Join-Path (Join-Path "$destinationPath" "lib") "netstandard2.0"
+        }
+        if (-not (Test-Path "$BasePath" -PathType Container)) {
+            $BasePath = Join-Path (Join-Path "$destinationPath" "lib") "net6.0-windows"
+        }
+        if (-not (Test-Path "$BasePath" -PathType Container)) {
+            $BasePath = Join-Path (Join-Path "$destinationPath" "lib") "net5.0-windows"
         }
 
         Add-FileToAppDomain -BasePath $BasePath -File "${dep}.dll"
